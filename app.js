@@ -153,16 +153,27 @@ function carregarPlacares() {
   return resultado;
 }
 
-function salvarPlacares() {
+async function salvarPlacares() {
   if (!usuarioAtual) return;
-  fetch(`/api/users/${encodeURIComponent(usuarioAtual.usuario)}/scores`, {
-    method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${tokenSessao}`,
-    },
-    body: JSON.stringify({ placares }),
-  }).catch(() => mostrarMensagemLogin("Nao foi possivel salvar o progresso."));
+
+  try {
+    const resposta = await fetch(
+      `/api/users/${encodeURIComponent(usuarioAtual.usuario)}/scores`,
+      {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ placares }),
+      }
+    );
+
+    if (!resposta.ok) {
+      mostrarMensagemLogin("Nao foi possivel salvar o progresso.");
+    }
+  } catch (error) {
+    mostrarMensagemLogin("Nao foi possivel conectar ao servidor.");
+  }
 }
 
 function mostrarMensagemLogin(mensagem, tipo = "erro") {
@@ -193,13 +204,45 @@ async function autenticarUsuario(nomeUsuario, senha) {
       isAdmin: Boolean(dados.isAdmin),
       placares: dados.placares || {},
     };
-    tokenSessao = dados.token;
     placares = carregarPlacares();
     localStorage.setItem(CHAVE_USUARIO_ATUAL, dados.usuario.toLowerCase());
     atualizarProgressoGeral();
     return true;
   } catch (error) {
     mostrarMensagemLogin("Nao foi possivel conectar ao servidor.");
+    return false;
+  }
+}
+
+async function restaurarSessao() {
+  try {
+    const resposta = await fetch("/api/me");
+
+    if (!resposta.ok) {
+      usuarioAtual = null;
+      return false;
+    }
+
+    const dados = await resposta.json();
+
+    usuarioAtual = {
+      usuario: dados.usuario,
+      isAdmin: Boolean(dados.isAdmin),
+      placares: dados.placares || {},
+    };
+
+    placares = carregarPlacares();
+
+    localStorage.setItem(
+      CHAVE_USUARIO_ATUAL,
+      dados.usuario.toLowerCase()
+    );
+
+    atualizarProgressoGeral();
+
+    return true;
+  } catch (error) {
+    console.error("Erro ao restaurar sessão:", error);
     return false;
   }
 }
@@ -229,14 +272,28 @@ async function criarContaUsuario(nomeUsuario, senha) {
   }
 }
 
-function sairDaConta() {
+async function sairDaConta() {
+  try {
+    await fetch("/api/logout", {
+      method: "POST",
+    });
+  } catch (error) {
+    console.error("Erro ao encerrar sessão:", error);
+  }
+
   usuarioAtual = null;
   tokenSessao = "";
+
   localStorage.removeItem(CHAVE_USUARIO_ATUAL);
+
   placares = {};
+
   if (barraGeral) barraGeral.style.width = "0%";
   if (pontosGerais) pontosGerais.textContent = "0% · 0 pts";
-  if (textoProgressoGeral) textoProgressoGeral.textContent = "0% concluído · 0 pontos";
+  if (textoProgressoGeral) {
+    textoProgressoGeral.textContent = "0% concluído · 0 pontos";
+  }
+
   mostrarTela("login");
   formLogin.reset();
   mostrarMensagemLogin("Sessão encerrada.");
@@ -1016,13 +1073,21 @@ botaoZerar.addEventListener("click", () => {
 
 // ---------- Início ----------
 
-carregarInstrumento();
-criarSeletorInstrumento();
-window.history.replaceState({ tela: "inicio" }, "");
-atualizarProgressoGeral();
+async function iniciarAplicacao() {
+  carregarInstrumento();
+  criarSeletorInstrumento();
 
-if (!usuarioAtual) {
-  mostrarTela("login");
-} else {
-  irParaInicio();
+  window.history.replaceState({ tela: "inicio" }, "");
+
+  const sessaoRestaurada = await restaurarSessao();
+
+  atualizarProgressoGeral();
+
+  if (sessaoRestaurada) {
+    irParaInicio();
+  } else {
+    mostrarTela("login");
+  }
 }
+
+iniciarAplicacao();
