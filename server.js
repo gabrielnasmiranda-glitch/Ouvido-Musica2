@@ -122,30 +122,6 @@ async function handleApi(req, res, url) {
       placares: score ? JSON.parse(score.scores_json) : {},
     });
   }
-  if (url === "/api/logout" && req.method === "POST") {
-    const token = lerCookie(req, "om_session");
-  
-    if (token && /^[a-f0-9]{64}$/i.test(token)) {
-      const tokenHash = crypto
-        .createHash("sha256")
-        .update(token)
-        .digest("hex");
-  
-      await pool.query(
-        "DELETE FROM sessions WHERE token_hash = $1",
-        [tokenHash]
-      );
-    }
-  
-    res.setHeader(
-      "Set-Cookie",
-      "om_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0"
-    );
-  
-    return sendJson(res, 200, {
-      message: "Sessao encerrada."
-    });
-  }
 
   const matchScores = url.match(/^\/api\/users\/([^/]+)\/scores$/);
   if (matchScores && req.method === "PUT") {
