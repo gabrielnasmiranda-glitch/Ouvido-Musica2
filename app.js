@@ -21,7 +21,6 @@ let respondido = false;
 let rodada = rodadaVazia();
 let usuarioAtual = null;
 let placares = {};
-let tokenSessao = "";
 let previaExercicio = [];
 let indicePrevia = 0;
 
@@ -282,7 +281,6 @@ async function sairDaConta() {
   }
 
   usuarioAtual = null;
-  tokenSessao = "";
 
   localStorage.removeItem(CHAVE_USUARIO_ATUAL);
 
