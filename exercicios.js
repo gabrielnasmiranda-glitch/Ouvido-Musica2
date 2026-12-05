@@ -16,7 +16,7 @@ function normalizarMidiOitava5(midi) {
 }
 
 function nomeNota(midi) {
-  return NOMES_NOTAS[midi % 12];
+  return CIFRAS_NOTAS[midi % 12];
 }
 
 function sortear(lista) {
@@ -69,7 +69,36 @@ const NOTAS_CROMATICAS = [
 ];
 
 const CIFRAS_NOTAS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const CIFRAS_POR_NOME = {
+  "Dó": "C",
+  "Dó#": "C#",
+  "Ré": "D",
+  "Ré#": "D#",
+  Mi: "E",
+  Fá: "F",
+  "Fá#": "F#",
+  Sol: "G",
+  "Sol#": "G#",
+  Lá: "A",
+  "Lá#": "A#",
+  Si: "B",
+};
 const TONALIDADES_CAMPO_HARMONICO = ["Dó", "Ré", "Mi", "Fá", "Sol", "Lá", "Si", "Dó#", "Ré#", "Fá#", "Sol#", "Lá#"];
+
+function paraCifra(texto) {
+  return String(texto).replace(
+    /(^|[^A-Za-zÀ-ÿ])(Dó#|Ré#|Fá#|Sol#|Lá#|Dó|Ré|Mi|Fá|Sol|Lá|Si)(?: (maior com sétima maior|menor com sétima menor|menor|maior|diminuto))?(?=$|[^A-Za-zÀ-ÿ])/g,
+    (correspondencia, antes, nota, qualidade) => {
+      const sufixos = {
+        "maior com sétima maior": "maj7",
+        "menor com sétima menor": "m7",
+        menor: "m",
+        diminuto: "°",
+      };
+      return antes + CIFRAS_POR_NOME[nota] + (sufixos[qualidade] || "");
+    }
+  );
+}
 
 const GRAUS_CAMPO_HARMONICO = [
   { grau: "I", semitons: 0, tipo: "maior", sufixo: "" },
@@ -176,13 +205,11 @@ function gerarQuestaoCampoHarmonico(tonicaNome) {
     return normalizarMidiOitava5(nota);
   });
 
-  const nomeDaRaiz = nomeNota(raiz);
   const cifra = `${CIFRAS_NOTAS[raiz % 12]}${grau.sufixo}`;
-  const alternativaCorreta = `${nomeDaRaiz} • ${cifra} • ${grau.grau}`;
+  const alternativaCorreta = `${cifra} • ${grau.grau}`;
   const alternativas = GRAUS_CAMPO_HARMONICO.map((item) => {
-    const nota = nomeNota(tonica.midi + item.semitons);
     const cifraItem = `${CIFRAS_NOTAS[(tonica.midi + item.semitons) % 12]}${item.sufixo}`;
-    return `${nota} • ${cifraItem} • ${item.grau}`;
+    return `${cifraItem} • ${item.grau}`;
   });
 
   return {
@@ -190,7 +217,7 @@ function gerarQuestaoCampoHarmonico(tonicaNome) {
     modo: "junto",
     correta: alternativaCorreta,
     alternativas,
-    detalhe: `${tonica.nome} maior · ${nomeDaRaiz} ${cifra} · grau ${grau.grau}`,
+    detalhe: `Tom ${CIFRAS_NOTAS[tonica.midi % 12]} maior · acorde ${cifra} · grau ${grau.grau}`,
   };
 }
 

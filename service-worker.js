@@ -1,4 +1,4 @@
-const CACHE_NAME = "ouvido-musical-v1";
+const CACHE_NAME = "ouvido-musical-v2";
 const APP_FILES = [
   "./",
   "./index.html",

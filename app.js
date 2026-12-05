@@ -511,7 +511,7 @@ function escolherInstrumento(id) {
 function criarElemento(tag, classe, texto) {
   const el = document.createElement(tag);
   if (classe) el.className = classe;
-  if (texto !== undefined) el.textContent = texto;
+  if (texto !== undefined) el.textContent = paraCifra(texto);
   return el;
 }
 
@@ -793,8 +793,8 @@ function atualizarPrevia() {
 
   spanTituloPrevia.textContent = exercicioAtual.icone + " " + exercicioAtual.titulo;
   smallInstrumentoPrevia.textContent = nomeDoInstrumentoAtual();
-  previewNome.textContent = item.label;
-  previewDescricao.textContent = item.descricao;
+  previewNome.textContent = paraCifra(item.label);
+  previewDescricao.textContent = paraCifra(item.descricao);
   botaoPreviewAnterior.disabled = indicePrevia === 0;
   botaoPreviewProxima.textContent = indicePrevia === previaExercicio.length - 1 ? "Último exemplo" : "Próxima →";
 }
@@ -849,7 +849,7 @@ function abrirExercicio(id) {
   if (exercicioAtual.modulo === "funcoes-harmonicas") {
     spanTitulo.textContent = exercicioAtual.icone + " " + exercicioAtual.titulo;
     smallInstrumento.textContent = nomeDoInstrumentoAtual();
-    pInstrucao.textContent = "Tom: " + exercicioAtual.tonicaSelecionada + " maior. " + exercicioAtual.instrucao;
+    pInstrucao.textContent = paraCifra("Tom: " + exercicioAtual.tonicaSelecionada + " maior. " + exercicioAtual.instrucao);
     botaoTocar.textContent = exercicioAtual.botaoTocar;
     iniciarRodada();
     window.history.pushState({ tela: "exercicio" }, "");
@@ -862,7 +862,7 @@ function abrirExercicio(id) {
 
   spanTitulo.textContent = exercicioAtual.icone + " " + exercicioAtual.titulo;
   smallInstrumento.textContent = nomeDoInstrumentoAtual();
-  pInstrucao.textContent = exercicioAtual.instrucao;
+  pInstrucao.textContent = paraCifra(exercicioAtual.instrucao);
   botaoTocar.textContent = exercicioAtual.botaoTocar;
   atualizarPrevia();
 
@@ -880,6 +880,11 @@ function voltarAoInicio() {
     return;
   }
 
+  irParaInicio();
+}
+
+function voltarParaInicioDoApp() {
+  window.history.replaceState({ tela: "inicio" }, "");
   irParaInicio();
 }
 
@@ -933,7 +938,8 @@ function novaQuestao() {
   questao.alternativas.forEach((texto, indice) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.textContent = texto;
+    b.textContent = paraCifra(texto);
+    b.dataset.resposta = texto;
     if (emRelogio) {
       b.classList.add("alternativa-relogio");
       const angulo = (360 / questao.alternativas.length) * indice - 90;
@@ -954,13 +960,13 @@ function responder(texto, botao) {
   // Sempre mostra qual era a resposta certa.
   divOpcoes.querySelectorAll("button").forEach((b) => {
     b.disabled = true;
-    if (b.textContent === questao.correta) b.classList.add("certa");
+    if (b.dataset.resposta === questao.correta) b.classList.add("certa");
   });
 
   pMensagem.textContent = acertou
     ? "✅ Acertou!"
-    : "❌ Errou. A resposta era " + questao.correta + ".";
-  pDetalhe.textContent = questao.detalhe;
+    : "❌ Errou. A resposta era " + paraCifra(questao.correta) + ".";
+  pDetalhe.textContent = paraCifra(questao.detalhe);
 
   registrarResposta(acertou);
 
@@ -1047,7 +1053,7 @@ window.addEventListener("appinstalled", () => {
 
 botaoVoltar.addEventListener("click", voltarAoInicio);
 botaoVoltarPrevia.addEventListener("click", voltarAoInicio);
-botaoResVoltar.addEventListener("click", voltarAoInicio);
+botaoResVoltar.addEventListener("click", voltarParaInicioDoApp);
 
 botaoPreviewOuvir.addEventListener("click", ouvirPreviaAtual);
 botaoPreviewAnterior.addEventListener("click", () => {
