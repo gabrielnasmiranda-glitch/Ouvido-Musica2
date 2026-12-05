@@ -4,6 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ouvido Musical</title>
+  <meta name="description" content="Treine seu ouvido musical com exercícios de notas, intervalos e acordes.">
+  <meta name="theme-color" content="#1b1730">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -28,6 +32,7 @@
       </form>
 
       <button id="botao-criar-conta" class="botao-secundario">Criar conta</button>
+      <button id="botao-instalar" class="botao-secundario" hidden>Instalar aplicativo</button>
       <p id="login-mensagem" class="login-mensagem" aria-live="polite"></p>
     </section>
 
@@ -35,7 +40,10 @@
     <section id="tela-inicio" class="tela tela-inicio" hidden>
       <div class="topo-usuario">
         <span id="usuario-logado" class="usuario-logado"></span>
-        <button id="botao-sair" class="botao-secundario pequeno">Sair</button>
+        <div class="acoes-usuario">
+          <button id="botao-instalar-inicio" class="botao-secundario pequeno" hidden>Instalar</button>
+          <button id="botao-sair" class="botao-secundario pequeno">Sair</button>
+        </div>
       </div>
 
       <h1>Ouvido Musical</h1>

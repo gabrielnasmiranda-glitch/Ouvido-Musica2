@@ -35,6 +35,10 @@ const inputSenha = document.getElementById("login-senha");
 const loginMensagem = document.getElementById("login-mensagem");
 const botaoCriarConta = document.getElementById("botao-criar-conta");
 const botaoSair = document.getElementById("botao-sair");
+const botoesInstalar = [
+  document.getElementById("botao-instalar"),
+  document.getElementById("botao-instalar-inicio"),
+];
 const spanUsuarioLogado = document.getElementById("usuario-logado");
 const divInstrumentos = document.getElementById("instrumentos");
 const divCartoes = document.getElementById("cartoes");
@@ -1019,6 +1023,28 @@ botaoCriarConta.addEventListener("click", () => {
 
 botaoSair.addEventListener("click", sairDaConta);
 
+let instalacaoPendente = null;
+window.addEventListener("beforeinstallprompt", (evento) => {
+  evento.preventDefault();
+  instalacaoPendente = evento;
+  botoesInstalar.forEach((botao) => { botao.hidden = false; });
+});
+
+botoesInstalar.forEach((botao) => {
+  botao.addEventListener("click", async () => {
+    if (!instalacaoPendente) return;
+    instalacaoPendente.prompt();
+    await instalacaoPendente.userChoice;
+    instalacaoPendente = null;
+    botoesInstalar.forEach((item) => { item.hidden = true; });
+  });
+});
+
+window.addEventListener("appinstalled", () => {
+  instalacaoPendente = null;
+  botoesInstalar.forEach((botao) => { botao.hidden = true; });
+});
+
 botaoVoltar.addEventListener("click", voltarAoInicio);
 botaoVoltarPrevia.addEventListener("click", voltarAoInicio);
 botaoResVoltar.addEventListener("click", voltarAoInicio);
@@ -1094,4 +1120,12 @@ if (!usuarioAtual) {
   mostrarTela("login");
 } else {
   irParaInicio();
+}
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js").catch((erro) => {
+      console.error("Não foi possível ativar o modo offline:", erro);
+    });
+  });
 }

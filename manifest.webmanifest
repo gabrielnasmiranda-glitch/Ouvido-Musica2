@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Ouvido Musical",
+  "short_name": "Ouvido Musical",
+  "description": "Treine seu ouvido musical com exercícios interativos.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1b1730",
+  "theme_color": "#1b1730",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

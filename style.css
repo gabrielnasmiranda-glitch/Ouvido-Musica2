@@ -123,6 +123,11 @@ button:focus-visible { outline: 3px solid var(--destaque2); outline-offset: 2px;
   margin-bottom: 8px;
 }
 
+.acoes-usuario {
+  display: flex;
+  gap: 8px;
+}
+
 .usuario-logado {
   font-weight: 700;
   color: var(--destaque2);
