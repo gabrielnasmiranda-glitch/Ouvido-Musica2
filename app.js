@@ -13,6 +13,7 @@ const CHAVE_ANTIGA = "ouvidoMusical.pontuacao"; // versão com um placar só
 const CHAVE_INSTRUMENTO = "ouvidoMusical.instrumento";
 const CHAVE_USUARIOS = "ouvidoMusical.usuarios";
 const CHAVE_USUARIO_ATUAL = "ouvidoMusical.usuarioAtual";
+const CHAVE_SYNC_PENDENTE = "ouvidoMusical.syncPendente.";
 const ORDEM_MODULOS = ["notas", "intervalos", "acordes", "funcoes-harmonicas"];
 
 let exercicioAtual = null; // só existe depois de abrir um exercício
@@ -23,6 +24,10 @@ let usuarioAtual = null;
 let placares = {};
 let previaExercicio = [];
 let indicePrevia = 0;
+let sincronizacaoTimer = null;
+let sincronizacaoEmAndamento = false;
+let usuarioOnline = null;
+let tentativasSync = 0;
 
 const telaLogin = document.getElementById("tela-login");
 const telaInicio = document.getElementById("tela-inicio");
@@ -40,6 +45,7 @@ const botoesInstalar = [
   document.getElementById("botao-instalar-inicio"),
 ];
 const spanUsuarioLogado = document.getElementById("usuario-logado");
+const statusSincronizacao = document.getElementById("status-sincronizacao");
 const divInstrumentos = document.getElementById("instrumentos");
 const divCartoes = document.getElementById("cartoes");
 const botaoVoltar = document.getElementById("voltar");
@@ -187,6 +193,14 @@ function salvarUsuarios(usuarios) {
   }
 }
 
+function normalizarPlacares(salvo) {
+  const resultado = {};
+  EXERCICIOS.forEach((ex) => {
+    resultado[ex.id] = limparPlacar(salvo[ex.id]);
+  });
+  return resultado;
+}
+
 function carregarPlacares() {
   let salvo = {};
 
@@ -206,11 +220,7 @@ function carregarPlacares() {
     }
   }
 
-  const resultado = {};
-  EXERCICIOS.forEach((ex) => {
-    resultado[ex.id] = limparPlacar(salvo[ex.id]);
-  });
-  return resultado;
+  return normalizarPlacares(salvo);
 }
 
 function salvarPlacares() {
@@ -224,6 +234,7 @@ function salvarPlacares() {
       };
       salvarUsuarios(usuarios);
       localStorage.setItem(CHAVE_USUARIO_ATUAL, nome);
+      marcarAlteracaoLocal();
       return;
     }
     localStorage.setItem(CHAVE, JSON.stringify(placares));
@@ -232,13 +243,233 @@ function salvarPlacares() {
   }
 }
 
+function atualizarStatusSincronizacao(texto, tipo = "") {
+  if (!statusSincronizacao) return;
+  statusSincronizacao.textContent = texto;
+  statusSincronizacao.className = "status-sincronizacao" + (tipo ? " " + tipo : "");
+}
+
+function chaveSyncPendente(nome = usuarioAtual && usuarioAtual.usuario) {
+  return CHAVE_SYNC_PENDENTE + String(nome || "").toLowerCase();
+}
+
+function marcarAlteracaoLocal() {
+  if (!usuarioAtual || usuarioAtual.isAdmin) return;
+  try {
+    localStorage.setItem(chaveSyncPendente(), Date.now() + "-" + Math.random());
+  } catch (erro) {
+    console.error("Não foi possível marcar o progresso para sincronização:", erro);
+  }
+
+  tentativasSync = 0;
+  if (!navigator.onLine) {
+    atualizarStatusSincronizacao("Offline: salvo neste dispositivo; sincronização pendente.", "pendente");
+  } else if (usuarioOnline !== usuarioAtual.usuario.toLowerCase()) {
+    atualizarStatusSincronizacao("Salvo neste dispositivo; conecte a conta online para sincronizar.", "pendente");
+  } else {
+    clearTimeout(sincronizacaoTimer);
+    sincronizacaoTimer = setTimeout(() => {
+      sincronizarEstadoOnline();
+    }, 800);
+  }
+}
+
+async function requisitarJson(url, opcoes = {}) {
+  const resposta = await fetch(url, {
+    credentials: "same-origin",
+    ...opcoes,
+    headers: {
+      "Content-Type": "application/json",
+      ...(opcoes.headers || {}),
+    },
+  });
+  let dados;
+  try {
+    dados = await resposta.json();
+  } catch (erro) {
+    dados = { error: "O servidor retornou uma resposta inválida." };
+  }
+  return { resposta, dados };
+}
+
+async function criarSessaoOnline(nome, senha, podeCriarConta) {
+  let resultado = await requisitarJson("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ username: nome, password: senha }),
+  });
+
+  if (resultado.resposta.ok) return { ok: true, user: resultado.dados.user };
+  if (resultado.resposta.status !== 401 || !podeCriarConta) {
+    return { ok: false, error: resultado.dados.error || "Não foi possível entrar na conta online." };
+  }
+
+  resultado = await requisitarJson("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ username: nome, password: senha }),
+  });
+  if (resultado.resposta.ok) return { ok: true, user: resultado.dados.user };
+  return { ok: false, error: resultado.dados.error || "Não foi possível criar a conta online." };
+}
+
+function ativarUsuarioLocal(nome, senha, isAdmin = false) {
+  const usuarios = carregarUsuarios();
+  const chave = nome.toLowerCase();
+  const existente = usuarios[chave];
+  usuarioAtual = {
+    usuario: nome,
+    senha,
+    isAdmin,
+    placares: existente ? existente.placares || {} : {},
+  };
+  usuarios[chave] = usuarioAtual;
+  salvarUsuarios(usuarios);
+  localStorage.setItem(CHAVE_USUARIO_ATUAL, chave);
+  placares = carregarPlacares();
+  atualizarProgressoGeral();
+}
+
+function aplicarEstadoOnline(estado) {
+  placares = normalizarPlacares(estado.progress || {});
+  usuarioAtual.placares = JSON.parse(JSON.stringify(placares));
+
+  const usuarios = carregarUsuarios();
+  const chave = usuarioAtual.usuario.toLowerCase();
+  usuarios[chave] = { ...usuarioAtual, placares: usuarioAtual.placares };
+  salvarUsuarios(usuarios);
+
+  const instrumento = estado.settings && estado.settings.instrumento;
+  if (instrumento === "piano" || instrumento === "violao") {
+    Som.definirInstrumento(instrumento);
+    localStorage.setItem(CHAVE_INSTRUMENTO, instrumento);
+    marcarInstrumentoAtivo();
+  }
+  localStorage.removeItem(chaveSyncPendente());
+  atualizarProgressoGeral();
+  criarCartoes();
+}
+
+async function sincronizarEstadoOnline() {
+  if (sincronizacaoEmAndamento || !usuarioAtual || usuarioAtual.isAdmin) return;
+  if (usuarioOnline !== usuarioAtual.usuario.toLowerCase()) return;
+  if (!navigator.onLine) {
+    atualizarStatusSincronizacao("Offline: salvo neste dispositivo; sincronização pendente.", "pendente");
+    return;
+  }
+
+  const usuarioDaSincronizacao = usuarioAtual.usuario.toLowerCase();
+  sincronizacaoEmAndamento = true;
+  let falhaNestaTentativa = false;
+  atualizarStatusSincronizacao("Sincronizando progresso…");
+  try {
+    const remoto = await requisitarJson("/api/sync");
+    if (!usuarioAtual || usuarioAtual.usuario.toLowerCase() !== usuarioDaSincronizacao) return;
+    if (remoto.resposta.status === 401) {
+      usuarioOnline = null;
+      atualizarStatusSincronizacao("Sessão online expirada; entre novamente para sincronizar.", "erro");
+      return;
+    }
+    if (!remoto.resposta.ok) {
+      throw new Error(remoto.dados.error || "Não foi possível ler o progresso online.");
+    }
+    if (remoto.dados.user.username.toLowerCase() !== usuarioDaSincronizacao) {
+      usuarioOnline = null;
+      throw new Error("A sessão online pertence a outra conta. Entre novamente para sincronizar.");
+    }
+
+    const chavePendente = chaveSyncPendente(usuarioDaSincronizacao);
+    const marcadorPendente = localStorage.getItem(chavePendente);
+    if (!remoto.dados.state || marcadorPendente) {
+      const estado = {
+        progress: placares,
+        settings: { instrumento: Som.instrumentoAtual() },
+      };
+      const salvo = await requisitarJson("/api/sync", {
+        method: "PUT",
+        body: JSON.stringify({ state: estado }),
+      });
+      if (salvo.resposta.status === 401) {
+        usuarioOnline = null;
+        atualizarStatusSincronizacao("Sessão online expirada; entre novamente para sincronizar.", "erro");
+        return;
+      }
+      if (!salvo.resposta.ok) {
+        throw new Error(salvo.dados.error || "Não foi possível salvar o progresso online.");
+      }
+      if (localStorage.getItem(chavePendente) === marcadorPendente) {
+        localStorage.removeItem(chavePendente);
+      }
+    } else {
+      aplicarEstadoOnline(remoto.dados.state);
+    }
+    tentativasSync = 0;
+    atualizarStatusSincronizacao("Progresso sincronizado.", "sucesso");
+  } catch (erro) {
+    falhaNestaTentativa = true;
+    tentativasSync++;
+    if (
+      usuarioAtual &&
+      usuarioAtual.usuario.toLowerCase() === usuarioDaSincronizacao &&
+      usuarioOnline === usuarioDaSincronizacao &&
+      !localStorage.getItem(chaveSyncPendente(usuarioDaSincronizacao))
+    ) {
+      localStorage.setItem(chaveSyncPendente(usuarioDaSincronizacao), Date.now() + "-" + Math.random());
+    }
+    console.error("Falha na sincronização online:", erro);
+    atualizarStatusSincronizacao(
+      navigator.onLine
+        ? "Sincronização pendente: " + erro.message
+        : "Offline: salvo neste dispositivo; sincronização pendente.",
+      "pendente"
+    );
+  } finally {
+    sincronizacaoEmAndamento = false;
+    if (
+      usuarioAtual &&
+      !usuarioAtual.isAdmin &&
+      usuarioAtual.usuario.toLowerCase() !== usuarioDaSincronizacao &&
+      usuarioOnline === usuarioAtual.usuario.toLowerCase() &&
+      navigator.onLine
+    ) {
+      clearTimeout(sincronizacaoTimer);
+      sincronizacaoTimer = setTimeout(() => {
+        sincronizarEstadoOnline();
+      }, 0);
+    }
+    if (
+      usuarioAtual &&
+      usuarioAtual.usuario.toLowerCase() === usuarioDaSincronizacao &&
+      usuarioOnline === usuarioDaSincronizacao &&
+      navigator.onLine &&
+      localStorage.getItem(chaveSyncPendente(usuarioDaSincronizacao)) &&
+      (!falhaNestaTentativa || tentativasSync < 5)
+    ) {
+      clearTimeout(sincronizacaoTimer);
+      sincronizacaoTimer = setTimeout(() => {
+        sincronizarEstadoOnline();
+      }, falhaNestaTentativa ? Math.min(30000, 1000 * (2 ** tentativasSync)) : 800);
+    }
+  }
+}
+
+async function conectarContaAtualOnline() {
+  if (!usuarioAtual || usuarioAtual.isAdmin) return;
+  if (!navigator.onLine) {
+    atualizarStatusSincronizacao("Offline: salvo neste dispositivo; sincronização pendente.", "pendente");
+    return;
+  }
+
+  tentativasSync = 0;
+  usuarioOnline = usuarioAtual.usuario.toLowerCase();
+  await sincronizarEstadoOnline();
+}
+
 function mostrarMensagemLogin(mensagem, tipo = "erro") {
   if (!loginMensagem) return;
   loginMensagem.textContent = mensagem;
   loginMensagem.style.color = tipo === "sucesso" ? "#a7f3d0" : "#ffd3d3";
 }
 
-function autenticarUsuario(nomeUsuario, senha) {
+async function autenticarUsuario(nomeUsuario, senha) {
   const nome = String(nomeUsuario || "").trim();
   if (!nome || !senha) {
     mostrarMensagemLogin("Preencha usuário e senha.");
@@ -246,27 +477,62 @@ function autenticarUsuario(nomeUsuario, senha) {
   }
 
   const usuarios = carregarUsuarios();
-  const usuario = usuarios[nome.toLowerCase()];
-  if (!usuario || usuario.senha !== String(senha)) {
-    mostrarMensagemLogin("Usuário ou senha inválidos.");
+  const usuarioLocal = usuarios[nome.toLowerCase()];
+  const senhaCorretaLocal = Boolean(usuarioLocal && usuarioLocal.senha === String(senha));
+
+  if (navigator.onLine) {
+    try {
+      const resultado = await criarSessaoOnline(
+        nome,
+        String(senha),
+        senhaCorretaLocal && !usuarioLocal.isAdmin
+      );
+      if (resultado.ok) {
+        ativarUsuarioLocal(resultado.user.username, String(senha));
+        usuarioOnline = usuarioAtual.usuario.toLowerCase();
+        await sincronizarEstadoOnline();
+        mostrarMensagemLogin("Login realizado com sucesso!", "sucesso");
+        return true;
+      }
+      if (!senhaCorretaLocal) {
+        mostrarMensagemLogin(resultado.error || "Usuário ou senha inválidos.");
+        return false;
+      }
+      ativarUsuarioLocal(usuarioLocal.usuario, String(senha), Boolean(usuarioLocal.isAdmin));
+      usuarioOnline = null;
+      atualizarStatusSincronizacao(
+        usuarioLocal.isAdmin ? "Conta administrativa local; não sincronizada online." : resultado.error,
+        "pendente"
+      );
+      mostrarMensagemLogin("Login local realizado; sincronização online indisponível.", "sucesso");
+      return true;
+    } catch (erro) {
+      console.error("Não foi possível autenticar online:", erro);
+      if (!senhaCorretaLocal) {
+        mostrarMensagemLogin("Não foi possível conectar. Verifique a internet e tente novamente.");
+        return false;
+      }
+    }
+  }
+
+  if (!senhaCorretaLocal) {
+    mostrarMensagemLogin(navigator.onLine ? "Usuário ou senha inválidos." : "Sem conexão e sem conta local para este usuário.");
     return false;
   }
 
-  usuarioAtual = {
-    usuario: usuario.usuario,
-    senha: usuario.senha,
-    isAdmin: Boolean(usuario.isAdmin),
-    placares: usuario.placares || {},
-  };
-
-  localStorage.setItem(CHAVE_USUARIO_ATUAL, nome.toLowerCase());
-  placares = carregarPlacares();
-  atualizarProgressoGeral();
-  mostrarMensagemLogin("Login realizado com sucesso!", "sucesso");
+  ativarUsuarioLocal(usuarioLocal.usuario, String(senha), Boolean(usuarioLocal.isAdmin));
+  usuarioOnline = null;
+  atualizarStatusSincronizacao(
+    usuarioLocal.isAdmin
+      ? "Conta administrativa local; não sincronizada online."
+      : "Offline: salvo neste dispositivo; sincronização pendente.",
+    "pendente"
+  );
+  mostrarMensagemLogin("Login local realizado com sucesso.", "sucesso");
   return true;
 }
 
-function criarContaUsuario(nomeUsuario, senha) {
+async function criarContaUsuario(nomeUsuario, senha) {
   const nome = String(nomeUsuario || "").trim();
   if (!nome || !senha) {
     mostrarMensagemLogin("Informe um usuário e uma senha.");
@@ -280,6 +546,41 @@ function criarContaUsuario(nomeUsuario, senha) {
     return false;
   }
 
+  if (String(senha).length < 8) {
+    mostrarMensagemLogin("Use uma senha com pelo menos 8 caracteres para criar a conta.");
+    return false;
+  }
+
+  if (navigator.onLine) {
+    try {
+      const resultado = await requisitarJson("/api/auth/register", {
+        method: "POST",
+        body: JSON.stringify({ username: nome, password: String(senha) }),
+      });
+      if (resultado.resposta.status === 409) {
+        mostrarMensagemLogin("Esse usuário já possui uma conta online. Entre com ela.");
+        return false;
+      }
+      if (resultado.resposta.ok) {
+        usuarios[chave] = {
+          usuario: nome,
+          senha: String(senha),
+          isAdmin: false,
+          placares: {},
+        };
+        salvarUsuarios(usuarios);
+        mostrarMensagemLogin("Conta online criada com sucesso! Entre para sincronizar.", "sucesso");
+        return true;
+      }
+      if (resultado.resposta.status < 500) {
+        mostrarMensagemLogin(resultado.dados.error || "Não foi possível criar a conta online.");
+        return false;
+      }
+    } catch (erro) {
+      console.error("Não foi possível criar a conta online:", erro);
+    }
+  }
+
   usuarios[chave] = {
     usuario: nome,
     senha: String(senha),
@@ -287,11 +588,18 @@ function criarContaUsuario(nomeUsuario, senha) {
     placares: {},
   };
   salvarUsuarios(usuarios);
-  mostrarMensagemLogin("Conta criada com sucesso! Faça login agora.", "sucesso");
+  mostrarMensagemLogin("Conta local criada. Ela será sincronizada quando o serviço online estiver disponível.", "sucesso");
   return true;
 }
 
 function sairDaConta() {
+  clearTimeout(sincronizacaoTimer);
+  if (usuarioOnline && navigator.onLine) {
+    requisitarJson("/api/auth/logout", { method: "POST" }).catch((erro) => {
+      console.error("Não foi possível encerrar a sessão online:", erro);
+    });
+  }
+  usuarioOnline = null;
   usuarioAtual = null;
   localStorage.removeItem(CHAVE_USUARIO_ATUAL);
   placares = {};
@@ -468,6 +776,7 @@ function carregarInstrumento() {
 function salvarInstrumento(id) {
   try {
     localStorage.setItem(CHAVE_INSTRUMENTO, id);
+    marcarAlteracaoLocal();
   } catch (e) {
     // Se o navegador não permitir salvar, o app continua funcionando.
   }
@@ -503,7 +812,7 @@ function escolherInstrumento(id) {
   salvarInstrumento(id);
   marcarInstrumentoAtivo();
   // Toca um acorde de Dó maior como amostra do instrumento.
-  Som.tocar([60, 64, 67], "junto");
+  reproduzirAudio([60, 64, 67], "junto");
 }
 
 // ---------- Tela inicial: cartões dos exercícios ----------
@@ -802,7 +1111,22 @@ function atualizarPrevia() {
 function ouvirPreviaAtual() {
   const item = previaExercicio[indicePrevia] || previaExercicio[0];
   if (!item) return;
-  Som.tocar(item.midis, item.modo);
+  reproduzirAudio(item.midis, item.modo);
+}
+
+function reproduzirAudio(midis, modo) {
+  Som.tocar(midis, modo).catch((erro) => {
+    console.error("Não foi possível reproduzir o piano acústico:", erro);
+    const mensagem = "Não foi possível carregar o piano acústico. Confira a conexão e tente novamente.";
+    if (!telaExercicio.hidden) {
+      pMensagem.textContent = mensagem;
+    } else if (!telaPrevia.hidden) {
+      previewDescricao.textContent = mensagem;
+    } else {
+      const dica = document.querySelector("#tela-inicio .dica");
+      if (dica) dica.textContent = mensagem;
+    }
+  });
 }
 
 // ---------- Navegação entre as telas ----------
@@ -1003,18 +1327,17 @@ function mostrarResultado() {
 
 // ---------- Botões ----------
 
-formLogin.addEventListener("submit", (evento) => {
+formLogin.addEventListener("submit", async (evento) => {
   evento.preventDefault();
   const nome = inputUsuario.value;
   const senha = inputSenha.value;
-  if (autenticarUsuario(nome, senha)) {
+  if (await autenticarUsuario(nome, senha)) {
     formLogin.reset();
-    mostrarMensagemLogin("Login realizado com sucesso!", "sucesso");
     irParaInicio();
   }
 });
 
-botaoCriarConta.addEventListener("click", () => {
+botaoCriarConta.addEventListener("click", async () => {
   const nome = inputUsuario.value.trim();
   const senha = inputSenha.value;
   if (!nome || !senha) {
@@ -1022,7 +1345,7 @@ botaoCriarConta.addEventListener("click", () => {
     return;
   }
 
-  if (criarContaUsuario(nome, senha)) {
+  if (await criarContaUsuario(nome, senha)) {
     formLogin.reset();
   }
 });
@@ -1074,7 +1397,7 @@ botaoPreviewComecar.addEventListener("click", () => {
   mostrarTela("exercicio");
 });
 
-botaoTocar.addEventListener("click", () => Som.tocar(questao.midis, questao.modo));
+botaoTocar.addEventListener("click", () => reproduzirAudio(questao.midis, questao.modo));
 
 botaoProxima.addEventListener("click", () => {
   if (rodada.concluida) {
@@ -1083,7 +1406,7 @@ botaoProxima.addEventListener("click", () => {
   }
   novaQuestao();
   atualizarProgresso();
-  Som.tocar(questao.midis, questao.modo);
+  reproduzirAudio(questao.midis, questao.modo);
 });
 
 botaoJogarDeNovo.addEventListener("click", () => {
@@ -1126,7 +1449,19 @@ if (!usuarioAtual) {
   mostrarTela("login");
 } else {
   irParaInicio();
+  if (usuarioAtual.isAdmin) {
+    atualizarStatusSincronizacao("Conta administrativa local; não sincronizada online.", "pendente");
+  } else {
+    conectarContaAtualOnline();
+  }
 }
+
+window.addEventListener("online", conectarContaAtualOnline);
+window.addEventListener("offline", () => {
+  if (usuarioAtual && !usuarioAtual.isAdmin) {
+    atualizarStatusSincronizacao("Offline: salvo neste dispositivo; sincronização pendente.", "pendente");
+  }
+});
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {

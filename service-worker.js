@@ -1,13 +1,37 @@
-const CACHE_NAME = "ouvido-musical-v2";
+const CACHE_NAME = "ouvido-musical-v6";
 const APP_FILES = [
   "./",
   "./index.html",
   "./style.css",
+  "./tone.js",
   "./audio.js",
   "./exercicios.js",
   "./app.js",
   "./manifest.webmanifest",
   "./icon.svg",
+  "./audio/salamander/C2.mp3",
+  "./audio/salamander/Ds2.mp3",
+  "./audio/salamander/Fs2.mp3",
+  "./audio/salamander/A2.mp3",
+  "./audio/salamander/C3.mp3",
+  "./audio/salamander/Ds3.mp3",
+  "./audio/salamander/Fs3.mp3",
+  "./audio/salamander/A3.mp3",
+  "./audio/salamander/C4.mp3",
+  "./audio/salamander/Ds4.mp3",
+  "./audio/salamander/Fs4.mp3",
+  "./audio/salamander/A4.mp3",
+  "./audio/salamander/C5.mp3",
+  "./audio/salamander/Ds5.mp3",
+  "./audio/salamander/Fs5.mp3",
+  "./audio/salamander/A5.mp3",
+  "./audio/salamander/C6.mp3",
+  "./audio/berklee/guitar_LowEstring1.mp3",
+  "./audio/berklee/guitar_Astring.mp3",
+  "./audio/berklee/guitar_Dstring.mp3",
+  "./audio/berklee/guitar_Gstring.mp3",
+  "./audio/berklee/guitar_Bstring.mp3",
+  "./audio/berklee/guitar_highEstring.mp3",
 ];
 
 self.addEventListener("install", (event) => {
@@ -33,6 +57,7 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
+  if (new URL(request.url).pathname.startsWith("/api/")) return;
 
   if (request.mode === "navigate") {
     event.respondWith(

@@ -134,6 +134,17 @@ button:focus-visible { outline: 3px solid var(--destaque2); outline-offset: 2px;
   word-break: break-word;
 }
 
+.status-sincronizacao {
+  min-height: 1.2em;
+  margin: 0 0 10px;
+  color: var(--suave);
+  font-size: 0.85rem;
+}
+
+.status-sincronizacao.sucesso { color: #a7f3d0; }
+.status-sincronizacao.pendente { color: #ffe2a8; }
+.status-sincronizacao.erro { color: #ffd3d3; }
+
 /* Placar */
 .placar {
   display: grid;
