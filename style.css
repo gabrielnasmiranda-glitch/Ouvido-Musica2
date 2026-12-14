@@ -241,11 +241,27 @@ button:focus-visible { outline: 3px solid var(--destaque2); outline-offset: 2px;
   width: 100%;
 }
 
+.opcoes-grid button,
+.opcoes-relogio button {
+  animation: alternativa-entrada 0.32s ease-out both;
+}
+
+@keyframes alternativa-entrada {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
 .opcoes-relogio {
-  --radius: 132px;
+  --radius: 120px;
   position: relative;
   width: min(100%, 360px);
-  height: 360px;
+  aspect-ratio: 1;
   margin: 16px auto 18px;
   border-radius: 50%;
   background: radial-gradient(circle, rgba(124, 108, 255, 0.12), rgba(42, 37, 69, 0.08) 58%, transparent 62%);
@@ -254,9 +270,31 @@ button:focus-visible { outline: 3px solid var(--destaque2); outline-offset: 2px;
 .opcoes-relogio::before {
   content: "";
   position: absolute;
-  inset: 22%;
+  inset: 34%;
   border: 1px solid rgba(168, 139, 255, 0.45);
   border-radius: 50%;
+  pointer-events: none;
+  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.opcoes-relogio.alvo-arraste-ativo::before {
+  border: 2px solid #67e4f2;
+  background: rgba(94, 231, 247, 0.18);
+  box-shadow: 0 0 28px rgba(94, 231, 247, 0.38);
+}
+
+.opcoes-relogio.alvo-arraste-ativo::after {
+  content: "Solte para responder";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  width: 120px;
+  color: #b7f5fb;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
+  transform: translate(-50%, -50%);
   pointer-events: none;
 }
 
@@ -264,7 +302,10 @@ button:focus-visible { outline: 3px solid var(--destaque2); outline-offset: 2px;
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 120px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: min(100px, 30%);
   min-height: 62px;
   padding: 8px 10px;
   font-size: 0.82rem;
@@ -274,10 +315,30 @@ button:focus-visible { outline: 3px solid var(--destaque2); outline-offset: 2px;
   white-space: normal;
   transform: translate(-50%, -50%) rotate(var(--angle)) translateY(calc(var(--radius) * -1)) rotate(calc(-1 * var(--angle)));
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.opcoes-relogio button:active:not(:disabled) {
+  transform: translate(-50%, -50%) rotate(var(--angle)) translateY(calc(var(--radius) * -1)) rotate(calc(-1 * var(--angle)));
+}
+
+.opcoes-relogio button.arrastando {
+  z-index: 3;
+  opacity: 0.9;
+  cursor: grabbing;
+  transition: none;
 }
 
 .alternativa-relogio {
   overflow-wrap: anywhere;
+}
+
+@media (max-width: 396px) {
+  .opcoes-relogio {
+    --radius: max(36px, calc(50vw - 78px));
+  }
 }
 
 .opcoes button.certa {
@@ -293,6 +354,13 @@ button:focus-visible { outline: 3px solid var(--destaque2); outline-offset: 2px;
 }
 
 .opcoes button:disabled:not(.certa):not(.errada) { opacity: 0.45; }
+
+@media (prefers-reduced-motion: reduce) {
+  .opcoes-grid button,
+  .opcoes-relogio button {
+    animation: none;
+  }
+}
 
 /* Mensagem e próxima */
 .mensagem { min-height: 1.6em; font-size: 1.25rem; font-weight: bold; margin: 8px 0 14px; }
@@ -589,4 +657,212 @@ button:focus-visible { outline: 3px solid var(--destaque2); outline-offset: 2px;
   width: 100%;
   margin-top: 12px;
   background: var(--card);
+}
+
+body.app-inicializando main { visibility: hidden; }
+
+main.tela-apresentacao-ativa {
+  max-width: 1180px;
+  padding: 22px clamp(18px, 5vw, 64px) 48px;
+  text-align: left;
+}
+
+.tela-apresentacao {
+  display: grid;
+  gap: clamp(36px, 7vw, 76px);
+  min-height: calc(100vh - 70px);
+  align-content: start;
+}
+
+.apresentacao-topo {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 42px;
+}
+
+.apresentacao-entrar {
+  width: auto;
+  margin: 0;
+  border-color: rgba(94, 231, 247, 0.45);
+  color: #b7f5fb;
+}
+
+.apresentacao-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr);
+  align-items: center;
+  gap: clamp(28px, 6vw, 84px);
+}
+
+.apresentacao-conteudo { animation: entrada-apresentacao 650ms ease both; }
+
+.apresentacao-marca {
+  margin: 0 0 14px;
+  color: #78e7f2;
+  font-size: 0.86rem;
+  font-weight: 750;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.tela-apresentacao h1 {
+  margin: 0 0 18px;
+  font-size: clamp(2.2rem, 4.5vw, 3.8rem);
+  line-height: 1.06;
+}
+
+.apresentacao-descricao {
+  max-width: 560px;
+  margin: 0 0 28px;
+  color: var(--suave);
+  font-size: clamp(1rem, 1.7vw, 1.18rem);
+  line-height: 1.75;
+}
+
+.apresentacao-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  width: auto;
+  min-width: 210px;
+  border-color: transparent;
+  background: linear-gradient(120deg, #765ef4, #487de8);
+  box-shadow: 0 12px 32px rgba(89, 83, 219, 0.32);
+  font-weight: 750;
+}
+
+.apresentacao-cta:hover:not(:disabled) {
+  background: linear-gradient(120deg, #8874ff, #5591fa);
+  box-shadow: 0 14px 36px rgba(89, 83, 219, 0.4);
+}
+
+.apresentacao-cta span { color: #8cf0f5; font-size: 1.4em; line-height: 0.8; }
+
+.apresentacao-arte {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 320px;
+  animation: entrada-apresentacao 800ms 100ms ease both;
+}
+
+.apresentacao-logo {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: min(100%, 350px);
+  aspect-ratio: 1;
+  filter: drop-shadow(0 15px 26px rgba(4, 5, 28, 0.45));
+  object-fit: contain;
+}
+
+.apresentacao-funcionalidades {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.funcionalidade-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-height: 132px;
+  padding: 20px;
+  border: 1px solid rgba(166, 157, 224, 0.17);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(48, 41, 83, 0.86), rgba(33, 29, 59, 0.78));
+  box-shadow: 0 10px 24px rgba(5, 5, 25, 0.16);
+  animation: entrada-apresentacao 650ms ease both;
+}
+
+.funcionalidade-card:nth-child(2) { animation-delay: 80ms; }
+.funcionalidade-card:nth-child(3) { animation-delay: 160ms; }
+
+.funcionalidade-icone {
+  display: grid;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid rgba(94, 231, 247, 0.2);
+  border-radius: 13px;
+  background: rgba(91, 82, 171, 0.24);
+  font-size: 1.35rem;
+}
+
+.funcionalidade-card h2 {
+  margin: 1px 0 7px;
+  font-size: 1rem;
+}
+
+.funcionalidade-card p {
+  margin: 0;
+  color: var(--suave);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.logo-tela {
+  display: block;
+  width: 92px;
+  height: 92px;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+.botao-apresentacao-link {
+  width: 100%;
+  margin-top: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--suave);
+  font-size: 0.92rem;
+}
+
+.botao-apresentacao-link:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--texto);
+}
+
+@keyframes entrada-apresentacao {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 720px) {
+  main.tela-apresentacao-ativa { padding: 16px 18px 34px; }
+
+  .tela-apresentacao {
+    min-height: auto;
+    gap: 28px;
+  }
+
+  .apresentacao-hero {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    text-align: center;
+  }
+
+  .apresentacao-conteudo { grid-row: 2; }
+
+  .apresentacao-arte {
+    grid-row: 1;
+    min-height: 0;
+  }
+
+  .apresentacao-logo { width: min(62vw, 240px); border-radius: 23px; }
+  .apresentacao-descricao { margin-right: auto; margin-left: auto; }
+  .apresentacao-cta { min-height: 54px; }
+
+  .apresentacao-funcionalidades { grid-template-columns: 1fr; gap: 10px; }
+  .funcionalidade-card { min-height: 0; padding: 15px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .apresentacao-conteudo,
+  .apresentacao-arte,
+  .funcionalidade-card {
+    animation: none;
+  }
 }

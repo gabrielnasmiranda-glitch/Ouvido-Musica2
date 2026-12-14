@@ -4,16 +4,61 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ouvido Musical</title>
-  <meta name="description" content="Treine seu ouvido musical com exercícios de notas, intervalos e acordes.">
+  <meta name="description" content="Treine seu ouvido musical e desenvolva sua percepção de notas, intervalos, acordes e harmonia.">
   <meta name="theme-color" content="#1b1730">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icone_ouvido_musical-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="icone_ouvido_musical-192.png" sizes="192x192">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="app-inicializando">
   <main>
 
-    <section id="tela-login" class="tela tela-login">
+    <section id="tela-apresentacao" class="tela tela-apresentacao" aria-labelledby="titulo-apresentacao">
+      <header class="apresentacao-topo">
+        <button id="apresentacao-entrar" class="botao-secundario pequeno apresentacao-entrar" type="button">Entrar</button>
+      </header>
+
+      <div class="apresentacao-hero">
+        <div class="apresentacao-conteudo">
+          <p class="apresentacao-marca">Ouvido Musical</p>
+          <h1 id="titulo-apresentacao">Treine seu ouvido.<br>Descubra a música.</h1>
+          <p class="apresentacao-descricao">Desenvolva sua percepção musical com exercícios auditivos, no seu ritmo e com instrumentos que você conhece.</p>
+          <button id="apresentacao-comecar" class="grande apresentacao-cta" type="button">Começar agora <span aria-hidden="true">→</span></button>
+        </div>
+
+        <div class="apresentacao-arte">
+          <img src="logo_ouvido_musical.png" alt="Ouvido Musical" class="apresentacao-logo">
+        </div>
+      </div>
+
+      <section class="apresentacao-funcionalidades" aria-label="Funcionalidades do Ouvido Musical">
+        <article class="funcionalidade-card">
+          <span class="funcionalidade-icone" aria-hidden="true">🎹</span>
+          <div>
+            <h2>Instrumentos</h2>
+            <p>Pratique ouvindo diferentes timbres e instrumentos.</p>
+          </div>
+        </article>
+        <article class="funcionalidade-card">
+          <span class="funcionalidade-icone" aria-hidden="true">🎧</span>
+          <div>
+            <h2>Exercícios</h2>
+            <p>Treine notas, intervalos, acordes e funções harmônicas.</p>
+          </div>
+        </article>
+        <article class="funcionalidade-card">
+          <span class="funcionalidade-icone" aria-hidden="true">📈</span>
+          <div>
+            <h2>Progresso</h2>
+            <p>Acompanhe seus resultados e sua evolução musical.</p>
+          </div>
+        </article>
+      </section>
+    </section>
+
+    <section id="tela-login" class="tela tela-login" hidden>
+      <img src="logo_ouvido_musical.png" alt="" class="logo-tela">
       <h1>Ouvido Musical</h1>
       <p class="instrucao">Entre para salvar seu progresso.</p>
 
@@ -32,6 +77,7 @@
       </form>
 
       <button id="botao-criar-conta" class="botao-secundario">Criar conta</button>
+      <button id="botao-apresentacao-login" class="botao-apresentacao-link" type="button">Conhecer o projeto</button>
       <button id="botao-instalar" class="botao-secundario" hidden>Instalar aplicativo</button>
       <p id="login-mensagem" class="login-mensagem" aria-live="polite"></p>
     </section>
@@ -41,12 +87,14 @@
       <div class="topo-usuario">
         <span id="usuario-logado" class="usuario-logado"></span>
         <div class="acoes-usuario">
+          <button id="botao-apresentacao-inicio" class="botao-secundario pequeno" type="button">Sobre</button>
           <button id="botao-instalar-inicio" class="botao-secundario pequeno" hidden>Instalar</button>
           <button id="botao-sair" class="botao-secundario pequeno">Sair</button>
         </div>
       </div>
       <p id="status-sincronizacao" class="status-sincronizacao" role="status" aria-live="polite"></p>
 
+      <img src="logo_ouvido_musical.png" alt="" class="logo-tela">
       <h1>Ouvido Musical</h1>
       <p class="instrucao">Treine seu ouvido musical.</p>
 

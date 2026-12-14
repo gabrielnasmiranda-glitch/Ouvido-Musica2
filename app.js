@@ -13,6 +13,7 @@ const CHAVE_ANTIGA = "ouvidoMusical.pontuacao"; // versão com um placar só
 const CHAVE_INSTRUMENTO = "ouvidoMusical.instrumento";
 const CHAVE_USUARIOS = "ouvidoMusical.usuarios";
 const CHAVE_USUARIO_ATUAL = "ouvidoMusical.usuarioAtual";
+const CHAVE_APRESENTACAO_VISTA = "ouvidoMusical.apresentacaoVista";
 const CHAVE_SYNC_PENDENTE = "ouvidoMusical.syncPendente.";
 const ORDEM_MODULOS = ["notas", "intervalos", "acordes", "funcoes-harmonicas"];
 
@@ -20,6 +21,7 @@ let exercicioAtual = null; // só existe depois de abrir um exercício
 let questao = null;
 let respondido = false;
 let rodada = rodadaVazia();
+let temporizadorProxima = null;
 let usuarioAtual = null;
 let placares = {};
 let previaExercicio = [];
@@ -29,6 +31,7 @@ let sincronizacaoEmAndamento = false;
 let usuarioOnline = null;
 let tentativasSync = 0;
 
+const telaApresentacao = document.getElementById("tela-apresentacao");
 const telaLogin = document.getElementById("tela-login");
 const telaInicio = document.getElementById("tela-inicio");
 const telaPrevia = document.getElementById("tela-previa");
@@ -39,6 +42,11 @@ const inputUsuario = document.getElementById("login-usuario");
 const inputSenha = document.getElementById("login-senha");
 const loginMensagem = document.getElementById("login-mensagem");
 const botaoCriarConta = document.getElementById("botao-criar-conta");
+const botaoApresentacaoEntrar = document.getElementById("apresentacao-entrar");
+const botaoApresentacaoComecar = document.getElementById("apresentacao-comecar");
+const botaoApresentacaoLogin = document.getElementById("botao-apresentacao-login");
+const botaoApresentacaoInicio = document.getElementById("botao-apresentacao-inicio");
+const elementoPrincipal = document.querySelector("main");
 const botaoSair = document.getElementById("botao-sair");
 const botoesInstalar = [
   document.getElementById("botao-instalar"),
@@ -606,10 +614,9 @@ function sairDaConta() {
   if (barraGeral) barraGeral.style.width = "0%";
   if (pontosGerais) pontosGerais.textContent = "0% · 0 pts";
   if (textoProgressoGeral) textoProgressoGeral.textContent = "0% concluído · 0 pontos";
-  mostrarTela("login");
+  mostrarTela("apresentacao");
   formLogin.reset();
   mostrarMensagemLogin("Sessão encerrada.");
-  inputUsuario.focus();
 }
 
 // ---------- Rodada atual (fica só na memória) ----------
@@ -1138,13 +1145,26 @@ function atualizarCabecalhoUsuario() {
 }
 
 function mostrarTela(nome) {
+  telaApresentacao.hidden = nome !== "apresentacao";
   telaLogin.hidden = nome !== "login";
   telaInicio.hidden = nome !== "inicio";
   telaPrevia.hidden = nome !== "previa";
   telaExercicio.hidden = nome !== "exercicio";
   telaResultado.hidden = nome !== "resultado";
+  elementoPrincipal.classList.toggle("tela-apresentacao-ativa", nome === "apresentacao");
   atualizarCabecalhoUsuario();
   window.scrollTo(0, 0);
+}
+
+function entrarNoFluxoDoUsuario() {
+  localStorage.setItem(CHAVE_APRESENTACAO_VISTA, "true");
+  if (usuarioAtual) {
+    irParaInicio();
+    return;
+  }
+
+  mostrarTela("login");
+  inputUsuario.focus();
 }
 
 function irParaInicio() {
@@ -1165,6 +1185,7 @@ function abrirExercicio(id) {
     return;
   }
 
+  Som.parar();
   exercicioAtual = EXERCICIOS.find((ex) => ex.id === id) || EXERCICIOS[0];
   if (exercicioAtual.modulo === "funcoes-harmonicas" && !exercicioAtual.tonicaSelecionada) {
     exercicioAtual.tonicaSelecionada = "Dó";
@@ -1241,7 +1262,88 @@ function iniciarRodada() {
   atualizarProgresso();
 }
 
+function configurarAlternativaHarmonica(botao, texto) {
+  let gesto = null;
+  let ignorarClique = false;
+
+  function dentroDoCentro(x, y) {
+    const retangulo = divOpcoes.getBoundingClientRect();
+    const centroX = retangulo.left + retangulo.width / 2;
+    const centroY = retangulo.top + retangulo.height / 2;
+    const raio = Math.min(retangulo.width, retangulo.height) * 0.16;
+    return Math.hypot(x - centroX, y - centroY) <= raio;
+  }
+
+  function limparArraste() {
+    botao.classList.remove("arrastando");
+    botao.style.removeProperty("left");
+    botao.style.removeProperty("top");
+    botao.style.removeProperty("transform");
+    divOpcoes.classList.remove("alvo-arraste-ativo");
+  }
+
+  botao.addEventListener("click", (evento) => {
+    if (ignorarClique) {
+      evento.preventDefault();
+      ignorarClique = false;
+      return;
+    }
+    responder(texto, botao);
+  });
+
+  botao.addEventListener("pointerdown", (evento) => {
+    if (respondido || !evento.isPrimary || (evento.pointerType === "mouse" && evento.button !== 0)) return;
+    gesto = {
+      id: evento.pointerId,
+      x: evento.clientX,
+      y: evento.clientY,
+      arrastando: false,
+    };
+    botao.setPointerCapture(evento.pointerId);
+  });
+
+  botao.addEventListener("pointermove", (evento) => {
+    if (!gesto || evento.pointerId !== gesto.id) return;
+    if (!gesto.arrastando && Math.hypot(evento.clientX - gesto.x, evento.clientY - gesto.y) < 6) return;
+
+    gesto.arrastando = true;
+    const retangulo = divOpcoes.getBoundingClientRect();
+    botao.classList.add("arrastando");
+    botao.style.left = evento.clientX - retangulo.left + "px";
+    botao.style.top = evento.clientY - retangulo.top + "px";
+    botao.style.transform = "translate(-50%, -50%) scale(1.04)";
+    divOpcoes.classList.toggle("alvo-arraste-ativo", dentroDoCentro(evento.clientX, evento.clientY));
+    evento.preventDefault();
+  });
+
+  botao.addEventListener("pointerup", (evento) => {
+    if (!gesto || evento.pointerId !== gesto.id) return;
+    const arrastado = gesto.arrastando || Math.hypot(evento.clientX - gesto.x, evento.clientY - gesto.y) >= 6;
+    const soltoNoCentro = arrastado && dentroDoCentro(evento.clientX, evento.clientY);
+    gesto = null;
+    limparArraste();
+
+    if (!arrastado) return;
+    evento.preventDefault();
+    ignorarClique = true;
+    window.setTimeout(() => { ignorarClique = false; }, 0);
+    if (soltoNoCentro) responder(texto, botao);
+  });
+
+  botao.addEventListener("pointercancel", (evento) => {
+    if (!gesto || evento.pointerId !== gesto.id) return;
+    gesto = null;
+    limparArraste();
+  });
+}
+
 function novaQuestao() {
+  Som.parar();
+  if (temporizadorProxima !== null) {
+    window.clearTimeout(temporizadorProxima);
+    temporizadorProxima = null;
+  }
+  botaoProxima.disabled = false;
   respondido = false;
   rodada.numero++;
   pMensagem.textContent = "";
@@ -1266,10 +1368,13 @@ function novaQuestao() {
     b.dataset.resposta = texto;
     if (emRelogio) {
       b.classList.add("alternativa-relogio");
-      const angulo = (360 / questao.alternativas.length) * indice - 90;
+      const angulo = (360 / questao.alternativas.length) * indice;
       b.style.setProperty("--angle", angulo + "deg");
+      configurarAlternativaHarmonica(b, texto);
+    } else {
+      b.addEventListener("click", () => responder(texto, b));
     }
-    b.addEventListener("click", () => responder(texto, b));
+    b.style.animationDelay = Math.min(indice * 45, 180) + "ms";
     divOpcoes.appendChild(b);
   });
 }
@@ -1287,16 +1392,68 @@ function responder(texto, botao) {
     if (b.dataset.resposta === questao.correta) b.classList.add("certa");
   });
 
-  pMensagem.textContent = acertou
-    ? "✅ Acertou!"
-    : "❌ Errou. A resposta era " + paraCifra(questao.correta) + ".";
+  pMensagem.textContent = mensagemDaResposta(acertou, questao.correta);
   pDetalhe.textContent = paraCifra(questao.detalhe);
+
+  Som.tocarFeedback(acertou).catch((erro) => {
+    console.error("Não foi possível reproduzir o efeito de resposta:", erro);
+  });
 
   registrarResposta(acertou);
 
   // Na última questão, o botão leva ao resultado em vez de a outra questão.
-  botaoProxima.textContent = rodada.concluida ? "Ver resultado" : "Próxima";
   botaoProxima.hidden = false;
+  iniciarContagemProxima(rodada.concluida ? "Ver resultado" : "Próxima");
+}
+
+function iniciarContagemProxima(rotulo) {
+  let segundos = 2;
+  botaoProxima.disabled = true;
+
+  function atualizarContagem() {
+    botaoProxima.textContent = rotulo + " (" + segundos + ")";
+    if (segundos === 0) {
+      botaoProxima.disabled = false;
+      botaoProxima.textContent = rotulo;
+      temporizadorProxima = null;
+      return;
+    }
+
+    segundos--;
+    temporizadorProxima = window.setTimeout(atualizarContagem, 1000);
+  }
+
+  atualizarContagem();
+}
+
+const mensagensAcerto = [
+  "✅ Muito bem! Seu ouvido reconheceu a resposta.",
+  "✅ Excelente percepção! Continue nesse ritmo.",
+  "✅ Isso! Você está afinando cada vez mais o ouvido.",
+  "✅ Boa! Mais um som reconhecido com precisão.",
+];
+const mensagensErro = [
+  "❌ Quase! A resposta era {resposta}. Cada tentativa ajuda a treinar o ouvido.",
+  "❌ Não desanime: a resposta era {resposta}. Você está aprendendo a cada rodada.",
+  "❌ Dessa vez passou despercebido. Era {resposta} — tente reconhecer esse som na próxima.",
+  "❌ Siga praticando! A resposta era {resposta}; aos poucos ela ficará mais familiar.",
+];
+let ultimaMensagemAcerto = "";
+let ultimaMensagemErro = "";
+
+function escolherMensagem(mensagens, ultimaMensagem) {
+  const disponiveis = mensagens.filter((mensagem) => mensagem !== ultimaMensagem);
+  return disponiveis[Math.floor(Math.random() * disponiveis.length)];
+}
+
+function mensagemDaResposta(acertou, respostaCorreta) {
+  if (acertou) {
+    ultimaMensagemAcerto = escolherMensagem(mensagensAcerto, ultimaMensagemAcerto);
+    return ultimaMensagemAcerto;
+  }
+
+  ultimaMensagemErro = escolherMensagem(mensagensErro, ultimaMensagemErro);
+  return ultimaMensagemErro.replace("{resposta}", paraCifra(respostaCorreta));
 }
 
 // ---------- Tela de resultado ----------
@@ -1326,6 +1483,11 @@ function mostrarResultado() {
 }
 
 // ---------- Botões ----------
+
+botaoApresentacaoEntrar.addEventListener("click", entrarNoFluxoDoUsuario);
+botaoApresentacaoComecar.addEventListener("click", entrarNoFluxoDoUsuario);
+botaoApresentacaoLogin.addEventListener("click", () => mostrarTela("apresentacao"));
+botaoApresentacaoInicio.addEventListener("click", () => mostrarTela("apresentacao"));
 
 formLogin.addEventListener("submit", async (evento) => {
   evento.preventDefault();
@@ -1446,7 +1608,11 @@ window.history.replaceState({ tela: "inicio" }, "");
 atualizarProgressoGeral();
 
 if (!usuarioAtual) {
-  mostrarTela("login");
+  mostrarTela(
+    localStorage.getItem(CHAVE_APRESENTACAO_VISTA) === "true"
+      ? "login"
+      : "apresentacao"
+  );
 } else {
   irParaInicio();
   if (usuarioAtual.isAdmin) {
@@ -1455,6 +1621,8 @@ if (!usuarioAtual) {
     conectarContaAtualOnline();
   }
 }
+
+document.body.classList.remove("app-inicializando");
 
 window.addEventListener("online", conectarContaAtualOnline);
 window.addEventListener("offline", () => {

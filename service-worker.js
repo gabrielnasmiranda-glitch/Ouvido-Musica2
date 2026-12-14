@@ -1,4 +1,4 @@
-const CACHE_NAME = "ouvido-musical-v6";
+const CACHE_NAME = "ouvido-musical-v8";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -8,7 +8,10 @@ const APP_FILES = [
   "./exercicios.js",
   "./app.js",
   "./manifest.webmanifest",
-  "./icon.svg",
+  "./icone_ouvido_musical-32.png",
+  "./icone_ouvido_musical-192.png",
+  "./icone_ouvido_musical-512.png",
+  "./logo_ouvido_musical.png",
   "./audio/salamander/C2.mp3",
   "./audio/salamander/Ds2.mp3",
   "./audio/salamander/Fs2.mp3",
