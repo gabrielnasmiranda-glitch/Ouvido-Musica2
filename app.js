@@ -263,23 +263,11 @@ function chaveSyncPendente(nome = usuarioAtual && usuarioAtual.usuario) {
 
 function marcarAlteracaoLocal() {
   if (!usuarioAtual || usuarioAtual.isAdmin) return;
-  try {
-    localStorage.setItem(chaveSyncPendente(), Date.now() + "-" + Math.random());
-  } catch (erro) {
-    console.error("Não foi possível marcar o progresso para sincronização:", erro);
-  }
 
-  tentativasSync = 0;
-  if (!navigator.onLine) {
-    atualizarStatusSincronizacao("Offline: salvo neste dispositivo; sincronização pendente.", "pendente");
-  } else if (usuarioOnline !== usuarioAtual.usuario.toLowerCase()) {
-    atualizarStatusSincronizacao("Salvo neste dispositivo; conecte a conta online para sincronizar.", "pendente");
-  } else {
-    clearTimeout(sincronizacaoTimer);
-    sincronizacaoTimer = setTimeout(() => {
-      sincronizarEstadoOnline();
-    }, 800);
-  }
+  atualizarStatusSincronizacao(
+    "Conta local; progresso salvo neste dispositivo.",
+    "pendente"
+  );
 }
 
 async function requisitarJson(url, opcoes = {}) {
@@ -475,69 +463,6 @@ function mostrarMensagemLogin(mensagem, tipo = "erro") {
   if (!loginMensagem) return;
   loginMensagem.textContent = mensagem;
   loginMensagem.style.color = tipo === "sucesso" ? "#a7f3d0" : "#ffd3d3";
-}
-
-async function autenticarUsuario(nomeUsuario, senha) {
-  const nome = String(nomeUsuario || "").trim();
-  if (!nome || !senha) {
-    mostrarMensagemLogin("Preencha usuário e senha.");
-    return false;
-  }
-
-  const usuarios = carregarUsuarios();
-  const usuarioLocal = usuarios[nome.toLowerCase()];
-  const senhaCorretaLocal = Boolean(usuarioLocal && usuarioLocal.senha === String(senha));
-
-  if (navigator.onLine) {
-    try {
-      const resultado = await criarSessaoOnline(
-        nome,
-        String(senha),
-        senhaCorretaLocal && !usuarioLocal.isAdmin
-      );
-      if (resultado.ok) {
-        ativarUsuarioLocal(resultado.user.username, String(senha));
-        usuarioOnline = usuarioAtual.usuario.toLowerCase();
-        await sincronizarEstadoOnline();
-        mostrarMensagemLogin("Login realizado com sucesso!", "sucesso");
-        return true;
-      }
-      if (!senhaCorretaLocal) {
-        mostrarMensagemLogin(resultado.error || "Usuário ou senha inválidos.");
-        return false;
-      }
-      ativarUsuarioLocal(usuarioLocal.usuario, String(senha), Boolean(usuarioLocal.isAdmin));
-      usuarioOnline = null;
-      atualizarStatusSincronizacao(
-        usuarioLocal.isAdmin ? "Conta administrativa local; não sincronizada online." : resultado.error,
-        "pendente"
-      );
-      mostrarMensagemLogin("Login local realizado; sincronização online indisponível.", "sucesso");
-      return true;
-    } catch (erro) {
-      console.error("Não foi possível autenticar online:", erro);
-      if (!senhaCorretaLocal) {
-        mostrarMensagemLogin("Não foi possível conectar. Verifique a internet e tente novamente.");
-        return false;
-      }
-    }
-  }
-
-  if (!senhaCorretaLocal) {
-    mostrarMensagemLogin(navigator.onLine ? "Usuário ou senha inválidos." : "Sem conexão e sem conta local para este usuário.");
-    return false;
-  }
-
-  ativarUsuarioLocal(usuarioLocal.usuario, String(senha), Boolean(usuarioLocal.isAdmin));
-  usuarioOnline = null;
-  atualizarStatusSincronizacao(
-    usuarioLocal.isAdmin
-      ? "Conta administrativa local; não sincronizada online."
-      : "Offline: salvo neste dispositivo; sincronização pendente.",
-    "pendente"
-  );
-  mostrarMensagemLogin("Login local realizado com sucesso.", "sucesso");
-  return true;
 }
 
 async function criarContaUsuario(nomeUsuario, senha) {
@@ -1615,16 +1540,11 @@ if (!usuarioAtual) {
   );
 } else {
   irParaInicio();
-  if (usuarioAtual.isAdmin) {
-    atualizarStatusSincronizacao("Conta administrativa local; não sincronizada online.", "pendente");
-  } else {
-    conectarContaAtualOnline();
-  }
+  atualizarStatusSincronizacao("Conta local; progresso salvo neste dispositivo.", "pendente");
 }
 
 document.body.classList.remove("app-inicializando");
 
-window.addEventListener("online", conectarContaAtualOnline);
 window.addEventListener("offline", () => {
   if (usuarioAtual && !usuarioAtual.isAdmin) {
     atualizarStatusSincronizacao("Offline: salvo neste dispositivo; sincronização pendente.", "pendente");
